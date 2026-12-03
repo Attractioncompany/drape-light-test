@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>드레이핑 조명 시험</title>
+<style>
+/* VOICE: 실험 기록지처럼 차분하고 정확하게. 내부 시험용 도구.
+   IDEA: 드레이핑 천 견본첩 — 색 천 띠와, 그 빛을 받은 피부색 견본.
+   PICTURE: 시작 화면은 시험 색 천 띠, 결과 화면은 조명별 피부색 견본 줄.
+   COLOUR/TYPE: 흰 바탕·먹색 글자, 색은 시험 조명색만. 시스템 한글 서체.
+   LAYOUT: 한 열 폼 → 검은 촬영 무대(화면 빛 외 다른 빛 최소) → 결과 표. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121316);--ink:light-dark(#17181c,#ecedf0);--sub:light-dark(#5d6170,#a3a7b4);--line:light-dark(#e3e4ea,#2b2d34);--card:light-dark(#f6f6f9,#1b1c21);--key:light-dark(#3b3f9e,#9ea3ff);--ok:light-dark(#1f7a4d,#6fd3a0);--warn:light-dark(#a04b00,#ffb070)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;overflow-x:clip}
+main{max-width:720px;margin:0 auto;padding:max(24px,env(safe-area-inset-top)) 16px 48px}
+h1{font-size:30px;line-height:1.15;margin:8px 0 10px;text-wrap:balance}
+h2{font-size:20px;margin:28px 0 8px}
+p{margin:0 0 12px}.sub{color:var(--sub);font-size:14px}
+.swatches{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;height:84px;margin:18px 0 22px}
+.swatches span{border-radius:4px 4px 0 0;box-shadow:inset 0 -10px 14px rgba(0,0,0,.12)}
+form{display:grid;gap:16px}
+label{display:grid;gap:6px;font-weight:600;font-size:15px}
+input[type=text],select{font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+fieldset{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0;display:grid;gap:6px}
+legend{font-weight:600;font-size:15px;padding:0 4px}
+.opt{display:flex;gap:10px;align-items:center;font-weight:400;min-height:36px}
+.opt input{width:20px;height:20px;flex:none}
+button{font:inherit;font-weight:700;min-height:48px;padding:0 18px;border-radius:10px;border:0;background:var(--key);color:light-dark(#fff,#0b0c10);cursor:pointer}
+button.ghost{background:transparent;color:var(--key);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--key);outline-offset:2px}
+.note{background:var(--card);border-radius:10px;padding:12px 14px;font-size:14px;color:var(--sub)}
+.err{color:var(--warn);font-weight:600}
+/* 촬영 무대: 화면 빛 외의 빛을 줄이려고 전부 검정 */
+#stage{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:10}
+#stage.on{display:flex}
+#cam{position:relative;flex:1 1 68%;overflow:hidden;background:#000}
+#cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#oval{position:absolute;left:50%;top:44%;width:min(70vw,44vh);aspect-ratio:3/4;transform:translate(-50%,-50%);border:2px dashed rgba(255,255,255,.35);border-radius:50%}
+#band{flex:0 0 32%;background:#000}
+#flash{position:fixed;inset:0;background:#000;display:none;z-index:11}
+#hud{position:absolute;left:0;right:0;top:max(10px,env(safe-area-inset-top));text-align:center;color:#777;font-size:14px;padding:0 12px;z-index:12}
+#count{position:absolute;inset:0;display:grid;place-items:center;color:#555;font-size:72px;font-weight:700;pointer-events:none;z-index:12}
+#go{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);min-width:160px;z-index:12}
+#go[hidden]{display:none}
+#stop{position:absolute;right:12px;bottom:calc(32% + 12px);min-height:40px;background:#222;color:#999;font-size:14px;z-index:12}
+/* 결과 */
+.verdict{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+.verdict b{font-size:18px}
+.row{display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.chip{width:28px;height:44px;border-radius:4px;border:1px solid var(--line)}
+.skin{display:flex;gap:4px;margin:4px 0}.skin i{width:40px;height:22px;border-radius:3px;border:1px solid var(--line)}
+.nums{font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums}
+.nums strong{color:var(--ink)}
+textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--card);color:var(--ink)}
+#self label{margin:14px 0}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+</style>
+</head>
+<body>
+<main id="setup">
+  <p class="sub">매력컴퍼니 · 비대면 진단 내부 시험</p>
+  <h1>드레이핑 조명 시험</h1>
+  <p>휴대폰 화면에 색을 띄워 그 빛이 얼굴 피부색을 얼마나 바꾸는지 측정합니다. 천 드레이핑의 반사광을 화면 빛으로 대신할 수 있는지 확인하는 단계입니다.</p>
+  <div class="swatches" aria-hidden="true" id="swatches"></div>
+  <form id="f">
+    <label>참가자 코드<input type="text" id="code" required maxlength="20" placeholder="예: A01 (실명 대신)" autocomplete="off"></label>
+    <label>대면 진단 결과
+      <select id="known" class="pc"></select>
+    </label>
+    <fieldset><legend>촬영 장소 조명</legend>
+      <label class="opt"><input type="radio" name="room" value="밝은 실내">밝은 실내</label>
+      <label class="opt"><input type="radio" name="room" value="보통 실내" checked>보통 실내 (표준)</label>
+      <label class="opt"><input type="radio" name="room" value="조금 어둡게">조명을 조금 낮춤</label>
+    </fieldset>
+    <fieldset><legend>시험 방식</legend>
+      <label class="opt"><input type="radio" name="mode" value="B" checked>B · 찍는 순간 화면 전체를 색으로 (표준, 약 20초)</label>
+      <label class="opt"><input type="radio" name="mode" value="AB">두 방식 모두 (약 40초)</label>
+      <label class="opt"><input type="radio" name="mode" value="A">A · 화면 아래 색 띠만</label>
+    </fieldset>
+    <label class="opt"><input type="checkbox" id="bright" required>화면 밝기를 100%로 올리고 자동 밝기를 껐습니다</label>
+    <div class="note">휴대폰을 얼굴 가까이(약 20~25cm) 두어 얼굴이 점선 타원을 꽉 채우게 하고, 촬영 동안 움직이지 마세요. 화면이 멀수록 빛이 약해져 측정되지 않습니다. 아이폰은 트루톤과 Night Shift를 꺼 주세요. 사진은 이 기기 밖으로 나가지 않으며, 결과 숫자만 남습니다. 촬영 환경에 따라 측정 결과가 달라질 수 있습니다.</div>
+    <p class="err" id="msg" role="alert"></p>
+    <button type="submit">카메라 켜고 시험 시작</button>
+  </form>
+</main>
+
+<div id="stage" aria-live="polite">
+  <div id="cam"><video id="v" playsinline muted autoplay></video><div id="oval"></div>
+    <div id="hud">얼굴을 점선 타원 안에 맞추세요</div><div id="count"></div>
+    <button id="go" type="button" hidden>촬영 시작</button>
+    <button id="stop" type="button">중단</button></div>
+  <div id="band"></div>
+</div>
+<div id="flash"></div>
+
+<main id="result" hidden>
+  <p class="sub" id="rmeta"></p>
+  <h1>시험 결과</h1>
+  <div id="verdicts"></div>
+  <div id="detailOut"></div>
+  <section id="self">
+    <h2>자체진단과 비교</h2>
+    <p>시험을 시작하기 직전, 색 빛 없이 찍힌 화면 한 장을 매력컴퍼니 사진 퍼스널컬러 모듈로 계산했습니다. 따로 다시 촬영하지 않습니다. 사진은 이 기기 안에서만 계산하고 저장하지 않습니다.</p>
+    <div id="compare"></div>
+  </section>
+  <h2>결과 기록</h2>
+  <p class="sub">아래 기록을 복사해 담당 AI 대화에 붙여 넣어 주세요. 사진은 들어 있지 않습니다.</p>
+  <textarea id="json" readonly></textarea>
+  <div class="actions"><button id="copy" type="button">결과 복사</button><button id="again" class="ghost" type="button">다시 시험하기</button></div>
+  <p class="sub" id="copied" role="status"></p>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const DEMO = location.hash === '#demo';
+const LIGHTS = [
+  {id:'gray', name:'회색', hex:'#808080', side:'중립'},   // 드레이핑의 회색 케이프처럼 색 없는 중립 빛. 다른 색은 이 회색과도 비교한다.
+  {id:'white', name:'화이트', hex:'#FFFFFF', side:'기준'},
+  {id:'orange', name:'웜 오렌지', hex:'#FF7A00', side:'웜'},
+  {id:'blue', name:'쿨 블루', hex:'#1E5BFF', side:'쿨'},
+  {id:'yellow', name:'웜 옐로', hex:'#FFC400', side:'웜'},
+  {id:'magenta', name:'쿨 마젠타', hex:'#E6007E', side:'쿨'},
+];
+const MODES = {A:'A · 화면 아래 색 띠', B:'B · 찍는 순간 화면 전체'};
+const T = {off:1300, early:350, late:1200, on:1300};
+$('swatches').innerHTML = ['#000000', ...LIGHTS.map(l => l.hex)].map(h => `<span style="background:${h}"></span>`).join('');
+
+// ---------- 색 계산 ----------
+const toLin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+const toSrgb = c => Math.round(255 * Math.min(1, Math.max(0, c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)));
+function lab([r, g, b]) {
+  const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  const X = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, Y = 0.2126 * r + 0.7152 * g + 0.0722 * b, Z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
+  return [116 * f(Y) - 16, 500 * (f(X) - f(Y)), 200 * (f(Y) - f(Z))].map(v => +v.toFixed(2));
+}
+const dE = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+const hex = lin => '#' + lin.map(c => toSrgb(c).toString(16).padStart(2, '0')).join('');
+
+// ---------- 카메라 ----------
+const video = $('v');
+let stream = null, track = null, cam = {}, aborted = false, demoLight = '#000000', demoSince = 0;
+
+function demoStream() {   // #demo: 카메라 없이 흐름을 확인하는 합성 영상. 화면 빛의 6%가 피부에 묻고 0.7초 뒤 절반이 자동 보정되는 상황을 흉내 낸다.
+  const c = document.createElement('canvas'); c.width = 720; c.height = 960;
+  const g = c.getContext('2d'), skin = [200, 156, 134];
+  (function draw() {
+    const L = [1, 3, 5].map(i => parseInt(demoLight.slice(i, i + 2), 16));
+    const k = 0.06 * (performance.now() - demoSince > 700 ? 0.5 : 1);
+    const px = skin.map((s, i) => Math.round(s * (1 - k) + L[i] * k + (Math.random() - 0.5) * 2));
+    g.fillStyle = '#6b6f78'; g.fillRect(0, 0, 720, 960);
+    g.fillStyle = `rgb(${px})`; g.beginPath(); g.ellipse(360, 420, 230, 300, 0, 0, 7); g.fill();
+    g.fillRect(290, 700, 140, 260);
+    requestAnimationFrame(draw);
+  })();
+  return c.captureStream(30);
+}
+
+async function openCamera() {
+  if (DEMO) { stream = demoStream(); }
+  else {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('이 브라우저에서는 카메라를 열 수 없습니다. HTTPS 주소로 열었는지 확인하세요.');
+    stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: 'user', width: {ideal: 1280}, height: {ideal: 960}}});
+  }
+  track = stream.getVideoTracks()[0];
+  video.srcObject = stream; await video.play();
+  await new Promise(r => video.videoWidth ? r() : video.addEventListener('loadedmetadata', r, {once: true}));
+  cam = {label: track.label || '', settings: {}, capabilities: {}, lock: '시도 안 함'};
+  try { cam.capabilities = track.getCapabilities ? track.getCapabilities() : {}; } catch {}
+  readCamSettings();
+}
+function readCamSettings() { try { const s = track.getSettings(); cam.settings = {width: s.width, height: s.height, whiteBalanceMode: s.whiteBalanceMode, colorTemperature: s.colorTemperature, exposureMode: s.exposureMode, exposureTime: s.exposureTime}; } catch {} }
+// 거리 확인이 끝난 뒤(자체진단 사진은 자동 설정으로 찍힌 뒤) 노출·화이트밸런스를 지금 상태에 고정한다. 아이폰 웹은 대개 지원하지 않는다.
+// 12-03 P03 갤럭시: 현재 색온도를 0으로 알려 와 범위(2850~7000K) 밖 값을 함께 보냈다가 요청 전체가 거절됐다 → 두 가지를 따로 요청하고, 범위 밖 값은 빼고 모드만 보낸다.
+async function lockCamera() {
+  const c = cam.capabilities || {}, s = (() => { try { return track.getSettings(); } catch { return {}; } })();
+  const inRange = (v, r) => Number.isFinite(v) && r && v >= r.min && v <= r.max;
+  const asks = [];
+  if (c.exposureMode?.includes('manual')) asks.push(['노출', {exposureMode: 'manual', ...(inRange(s.exposureTime, c.exposureTime) && {exposureTime: s.exposureTime})}, 'exposureMode']);
+  if (c.whiteBalanceMode?.includes('manual')) asks.push(['화이트밸런스', {whiteBalanceMode: 'manual', ...(inRange(s.colorTemperature, c.colorTemperature) && {colorTemperature: s.colorTemperature})}, 'whiteBalanceMode']);
+  if (!asks.length) { cam.lock = '이 기기는 웹에서 고정 불가'; return; }
+  const out = [];
+  for (const [name, adv, key] of asks) {
+    try { await track.applyConstraints({advanced: [adv]}); const now = track.getSettings()[key]; out.push(`${name} ${now === 'manual' ? '고정됨' : '요청했으나 ' + (now || '확인 불가')}`); }
+    catch (e) { out.push(`${name} 고정 실패: ${e.name}`); }
+  }
+  cam.lock = out.join(' · ');
+  readCamSettings();
+}
+function closeCamera() { stream?.getTracks().forEach(t => t.stop()); stream = null; }
+
+// ---------- 측정 영역 (화면에 보이는 타원 기준 → 원본 프레임 좌표) ----------
+const grab = document.createElement('canvas'), gctx = grab.getContext('2d', {willReadFrequently: true});
+function areas() {
+  const v = video.getBoundingClientRect(), o = $('oval').getBoundingClientRect();
+  const cx = o.left + o.width / 2 - v.left, cy = o.top + o.height / 2 - v.top, rx = o.width / 2, ry = o.height / 2;
+  return {
+    cheekL: [cx - 0.5 * rx, cy + 0.15 * ry, 0.24 * rx, 0.2 * ry], cheekR: [cx + 0.5 * rx, cy + 0.15 * ry, 0.24 * rx, 0.2 * ry],
+    forehead: [cx, cy - 0.55 * ry, 0.3 * rx, 0.16 * ry], neck: [cx, cy + 1.18 * ry, 0.3 * rx, 0.1 * ry],
+    bgL: [0.07 * v.width, 0.07 * v.height, 0.08 * v.width, 0.06 * v.height], bgR: [0.93 * v.width, 0.07 * v.height, 0.08 * v.width, 0.06 * v.height],
+  };
+}
+function sample() {
+  const vw = video.videoWidth, vh = video.videoHeight, R = video.getBoundingClientRect();
+  grab.width = vw; grab.height = vh; gctx.drawImage(video, 0, 0, vw, vh);
+  const s = Math.max(R.width / vw, R.height / vh), ox = (R.width - vw * s) / 2, oy = (R.height - vh * s) / 2, out = {};
+  for (const [name, [x, y, w, h]] of Object.entries(areas())) {
+    const xu = R.width - x;                               // 미리보기가 좌우 반전이므로 원래 좌표로 되돌린다
+    const sx = Math.round((xu - w / 2 - ox) / s), sy = Math.round((y - h / 2 - oy) / s), sw = Math.round(w / s), sh = Math.round(h / s);
+    if (sx < 0 || sy < 0 || sx + sw > vw || sy + sh > vh || sw < 2 || sh < 2) continue;
+    const d = gctx.getImageData(sx, sy, sw, sh).data, acc = [0, 0, 0]; let n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (Math.max(d[i], d[i + 1], d[i + 2]) >= 250 || Math.max(d[i], d[i + 1], d[i + 2]) <= 5) continue;  // 하얗게 날아가거나 새까만 점 제외
+      acc[0] += toLin(d[i]); acc[1] += toLin(d[i + 1]); acc[2] += toLin(d[i + 2]); n++;
+    }
+    if (n) out[name] = {lin: acc.map(a => a / n), n};
+  }
+  const sk = ['cheekL', 'cheekR', 'forehead'].filter(k => out[k]);
+  if (sk.length) {
+    const tot = sk.reduce((a, k) => a + out[k].n, 0);
+    out.skin = {lin: [0, 1, 2].map(i => sk.reduce((a, k) => a + out[k].lin[i] * out[k].n, 0) / tot), n: tot};
+  }
+  for (const k in out) { out[k].lab = lab(out[k].lin); out[k].hex = hex(out[k].lin); delete out[k].lin; }
+  return out;
+}
+
+// ---------- 시험 진행 ----------
+const wait = ms => new Promise((r, j) => setTimeout(() => aborted ? j(new Error('stop')) : r(), ms));
+// 「촬영 시작」을 누를 때까지 미리보기만 보여 준다. 「중단」을 누르면 시험 없이 돌아간다.
+const waitForGo = () => new Promise((r, j) => {
+  const go = $('go'), t = setInterval(() => { if (aborted) { clearInterval(t); go.hidden = true; j(new Error('stop')); } }, 200);
+  go.hidden = false; go.focus();
+  go.onclick = () => { clearInterval(t); go.hidden = true; go.onclick = null; r(); };
+});
+const frame = () => new Promise(r => video.requestVideoFrameCallback ? video.requestVideoFrameCallback(() => r()) : r());
+function light(mode, color) {
+  demoLight = color; demoSince = performance.now();
+  if (mode === 'A') { $('band').style.background = color; $('flash').style.display = 'none'; }
+  else { $('band').style.background = '#000'; $('flash').style.background = color; $('flash').style.display = color === '#000000' ? 'none' : 'block'; }
+}
+async function shot(list, mode, light_, phase, at, start) {
+  await wait(Math.max(0, start + at - performance.now())); await frame();
+  list.push({mode, light: light_, phase, at, ms: Math.round(performance.now() - start), regions: sample()});
+}
+async function runMode(mode, list) {
+  $('hud').textContent = `${MODES[mode]} · 곧 시작합니다. 움직이지 마세요`;
+  for (const n of [3, 2, 1]) { $('count').textContent = n; await wait(800); }
+  $('count').textContent = '';
+  for (const [i, l] of LIGHTS.entries()) {
+    $('hud').textContent = `${MODES[mode]} · ${i + 1}/${LIGHTS.length} ${l.name}`;
+    let t0 = performance.now(); light(mode, '#000000');
+    await shot(list, mode, l.id, 'off', T.late, t0); await wait(Math.max(0, t0 + T.off - performance.now()));
+    t0 = performance.now(); light(mode, l.hex);
+    await shot(list, mode, l.id, 'early', T.early, t0); await shot(list, mode, l.id, 'late', T.late, t0);
+    await wait(Math.max(0, t0 + T.on - performance.now()));
+  }
+  const t0 = performance.now(); light(mode, '#000000'); await shot(list, mode, 'end', 'off', T.late, t0);
+}
+
+// ---------- 분석 ----------
+const med = a => { const s = [...a].sort((x, y) => x - y); return s.length ? (s.length % 2 ? s[s.length >> 1] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : NaN; };
+function analyse(shots, mode) {
+  const S = shots.filter(s => s.mode === mode), get = (l, p) => S.find(s => s.light === l && s.phase === p)?.regions;
+  const offs = [...LIGHTS.map(l => get(l.id, 'off')), get('end', 'off')];
+  const noise = med(offs.slice(1).map((o, i) => o?.skin && offs[i]?.skin ? dE(o.skin.lab, offs[i].skin.lab) : NaN).filter(Number.isFinite));
+  const rows = LIGHTS.map((l, i) => {
+    const base = offs[i], e = get(l.id, 'early'), z = get(l.id, 'late');
+    if (!base?.skin || !e?.skin || !z?.skin) return {light: l.id, missing: true};
+    const d = (a, b) => a.map((v, k) => +(v - b[k]).toFixed(2));
+    return {light: l.id, base: base.skin, early: e.skin, late: z.skin,
+      dEarly: +dE(e.skin.lab, base.skin.lab).toFixed(2), dLate: +dE(z.skin.lab, base.skin.lab).toFixed(2),
+      dLab: d(e.skin.lab, base.skin.lab),
+      vsGray: l.id !== 'gray' && get('gray', 'early')?.skin ? d(e.skin.lab, get('gray', 'early').skin.lab) : null,
+      neck: base.neck && e.neck ? +dE(e.neck.lab, base.neck.lab).toFixed(2) : null,
+      bg: base.bgL && e.bgL ? +dE(e.bgL.lab, base.bgL.lab).toFixed(2) : null};
+  });
+  const ok = rows.filter(r => !r.missing), snr = med(ok.map(r => r.dEarly / Math.max(noise, 0.1)));
+  const by = id => ok.find(r => r.light === id);
+  const split = by('orange') && by('blue') ? by('orange').dLab[2] > 0 && by('blue').dLab[2] < 0 : null;
+  const keep = med(ok.filter(r => r.dEarly > 0).map(r => r.dLate / r.dEarly));
+  return {mode, noise: +noise.toFixed(2), snr: +snr.toFixed(1), warmCoolSplit: split, keepRatio: +keep.toFixed(2), rows};
+}
+
+// ---------- 화면 ----------
+let last = null;
+function verdictText(a) {
+  const strong = a.snr >= 3, some = a.snr >= 1.5;
+  const head = strong ? '화면 빛이 피부색을 뚜렷하게 바꿨습니다' : some ? '변화는 있지만 아직 약합니다' : '잡음과 구분되는 변화가 없습니다';
+  const split = a.warmCoolSplit === null ? '' : a.warmCoolSplit ? '웜 오렌지는 노란 쪽, 쿨 블루는 파란 쪽으로 피부색을 움직였습니다.' : '웜 오렌지와 쿨 블루가 피부색을 서로 반대 방향으로 움직이지 않았습니다.';
+  const keep = !Number.isFinite(a.keepRatio) ? '' : a.keepRatio < 0.6 ? `1초 뒤에는 변화가 ${Math.round(a.keepRatio * 100)}%만 남았습니다. 카메라 자동 보정이 효과를 지우고 있어 색을 켠 직후의 사진을 써야 합니다.` : `1초 뒤에도 변화의 ${Math.round(a.keepRatio * 100)}%가 남았습니다.`;
+  return `<div class="verdict"><p class="sub">${MODES[a.mode]}</p><b>${head}</b><p class="nums">변화량 ÷ 잡음 = <strong>${a.snr}배</strong> (3배 이상이면 뚜렷함) · 잡음 ${a.noise}</p><p>${split} ${keep}</p></div>`;
+}
+function rowsHtml(a) {
+  return `<h2>${MODES[a.mode]}</h2>` + a.rows.map(r => {
+    const l = LIGHTS.find(x => x.id === r.light);
+    if (r.missing) return `<div class="row"><span class="chip" style="background:${l.hex}"></span><p class="nums">${l.name}: 얼굴 영역을 찾지 못했습니다. 얼굴이 타원 안에 있었는지 확인하세요.</p></div>`;
+    return `<div class="row"><span class="chip" style="background:${l.hex}"></span><div><strong>${l.name}</strong>
+      <div class="skin" title="꺼짐 / 직후 / 1초 뒤 피부색"><i style="background:${r.base.hex}"></i><i style="background:${r.early.hex}"></i><i style="background:${r.late.hex}"></i></div>
+      <p class="nums">피부 변화 직후 <strong>${r.dEarly}</strong> · 1초 뒤 ${r.dLate} · 밝기 ${r.dLab[0]} · 붉은기 ${r.dLab[1]} · 노란기 ${r.dLab[2]}${r.neck !== null ? ` · 턱 아래 ${r.neck}` : ''}${r.bg !== null ? ` · 배경 ${r.bg}` : ''}</p>${r.vsGray ? `<p class="nums">회색 빛과 비교 · 밝기 ${r.vsGray[0]} · 붉은기 ${r.vsGray[1]} · 노란기 ${r.vsGray[2]}</p>` : ''}</div></div>`;
+  }).join('');
+}
+function showResult(rec) {
+  $('rmeta').textContent = `${rec.participant} · 대면 ${rec.known || '진단 없음'} · ${rec.room}${DEMO ? ' · 합성 영상 시연' : ''}`;
+  compare();
+  $('verdicts').innerHTML = (rec.fit?.ok === false ? `<p class="err">얼굴이 화면에서 ${rec.fit.ratio === null ? '보이지 않았습니다' : rec.fit.ratio < FIT.min ? '멀었습니다' : '너무 가까웠습니다'}(타원 대비 ${rec.fit.ratio ?? '-'}). 빛 효과가 정확히 측정되지 않았을 수 있어 거리를 맞춰 다시 시험하기를 권합니다.</p>` : '')
+    + rec.analysis.map(verdictText).join('');
+  $('detailOut').innerHTML = '<p class="sub">피부색 견본은 왼쪽부터 색을 끈 상태, 색을 켠 직후, 1초 뒤입니다. 숫자는 색 차이(ΔE)이며 2 안팎이면 눈으로 겨우 구분되는 정도입니다.</p>' + rec.analysis.map(rowsHtml).join('');
+  $('json').value = JSON.stringify(rec);
+  $('result').hidden = false; $('setup').hidden = true; scrollTo(0, 0);
+}
+
+$('f').addEventListener('submit', async e => {
+  e.preventDefault(); $('msg').textContent = ''; aborted = false;
+  const modes = document.querySelector('[name=mode]:checked').value.split('');
+  try { await openCamera(); } catch (err) { $('msg').textContent = err.message.includes('Permission') || err.name === 'NotAllowedError' ? '카메라 권한을 허용한 뒤 다시 시도하세요.' : err.message; return; }
+  $('stage').classList.add('on'); $('setup').hidden = true;
+  let lockScreen = null; try { lockScreen = await navigator.wakeLock?.request('screen'); } catch {}
+  const shots = []; stillOk = false; let fit = null;
+  try {
+    $('hud').textContent = '휴대폰을 얼굴 가까이 두고, 얼굴이 점선 타원을 꽉 채우게 맞춘 뒤 「촬영 시작」을 누르세요';
+    await waitForGo();   // 12-03 대표: 카메라가 켜지자마자 저절로 시작하지 않고, 사용자가 한 번 눌러야 시작한다
+    fit = await fitFace();   // 거리 확인 + 자체진단용 기본 화면 한 장(색 빛 켜기 전)
+    if (!DEMO) await lockCamera();
+    for (const m of modes) await runMode(m, shots);
+  } catch (err) { if (err.message !== 'stop') $('msg').textContent = '시험 중 문제가 생겼습니다: ' + err.message; }
+  light('A', '#000000'); $('flash').style.display = 'none'; $('stage').classList.remove('on'); closeCamera(); lockScreen?.release?.();
+  if (aborted) { $('setup').hidden = false; $('msg').textContent = '시험을 중단했습니다.'; return; }
+  last = {v: 1, participant: $('code').value.trim(), known: $('known').value, selfDiag: null,
+    room: document.querySelector('[name=room]:checked').value, demo: DEMO, ua: navigator.userAgent, camera: cam,
+    screen: {w: innerWidth, h: innerHeight, dpr: devicePixelRatio}, timing: T, lights: LIGHTS, fit,
+    analysis: modes.map(m => analyse(shots, m)), shots};
+  showResult(last); runSelfDiag(last);
+});
+// ---------- 대면 진단 · 자체진단 비교 ----------
+// 12타입 이름은 자체진단(survey-beta photo.html의 PC12)과 같은 표기다.
+const PC12 = ['봄 라이트','봄 클리어','봄 스트롱','가을 뮤트','가을 스트롱','가을 딥','여름 라이트','여름 클리어','여름 뮤트','겨울 클리어','겨울 스트롱','겨울 딥'];
+const SEASON_ONLY = ['봄 웜','여름 쿨','가을 웜','겨울 쿨'];
+for (const sel of document.querySelectorAll('select.pc')) sel.innerHTML = `<option value="">${sel.id === 'known' ? '아직 없음' : '선택'}</option>`
+  + (sel.id === 'known' ? `<optgroup label="계절만 알아요">${SEASON_ONLY.map(s => `<option>${s}</option>`).join('')}</optgroup>` : '')
+  + `<optgroup label="12타입">${PC12.map(s => `<option>${s}</option>`).join('')}</optgroup>`;
+const season = v => v.split(' ')[0], wc = v => ({봄: '웜', 가을: '웜', 여름: '쿨', 겨울: '쿨'})[season(v)];
+
+// ---------- 자체진단: 이번 촬영 프레임 한 장을 매력컴퍼니 사진 퍼컬 모듈로 계산 ----------
+// 추구미즘 코드는 고치지 않고 배포본을 그대로 불러 쓴다(색 측정 = survey-beta modules/measure-color.js, 얼굴 점 = photo.html과 같은 MediaPipe 버전·모델).
+// 12타입 판정은 photo.html finalize()의 PC12 표·축 가중 v2를 옮겨 적었다(photo_v2.2_sat_anchor). 드레이핑 응답이 없으므로
+// photo.html에서 드레이핑을 건너뛴 경우와 같다: 웜쿨은 색 신호 단독, 경계 강제(양쪽 후보 + 반대편 페널티).
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MC = 'https://attractioncompany.github.io/survey-beta/modules/measure-color.js';
+const PC12_TABLE = [   // photo.html 1623~1628행 그대로 [밝기, 채도, 탁기, 대비]
+  ['봄 라이트','warm',[0.85,0.25,0.15,0.20]], ['봄 클리어','warm',[0.80,0.40,0.10,0.80]], ['봄 스트롱','warm',[0.45,0.65,0.30,0.70]],
+  ['가을 뮤트','warm',[0.60,0.45,0.75,0.40]], ['가을 스트롱','warm',[0.50,0.70,0.40,0.45]], ['가을 딥','warm',[0.30,0.55,0.70,0.55]],
+  ['여름 라이트','cool',[0.85,0.20,0.15,0.30]], ['여름 클리어','cool',[0.70,0.45,0.20,0.45]], ['여름 뮤트','cool',[0.55,0.45,0.75,0.35]],
+  ['겨울 클리어','cool',[0.80,0.25,0.15,0.80]], ['겨울 스트롱','cool',[0.50,0.60,0.30,0.75]], ['겨울 딥','cool',[0.35,0.65,0.45,0.50]]];
+const still = document.createElement('canvas');
+let stillOk = false, engineP = null;
+function keepStill() {   // photo.html analyze()처럼 가로 900px 이하로 줄여 한 장 보관(메모리에만)
+  const s = Math.min(1, 900 / video.videoWidth);
+  still.width = Math.round(video.videoWidth * s); still.height = Math.round(video.videoHeight * s);
+  still.getContext('2d', {willReadFrequently: true}).drawImage(video, 0, 0, still.width, still.height); stillOk = true;
+}
+function loadEngine() {
+  engineP ??= (async () => {
+    if (!window.CZM?.measureColor) await new Promise((r, j) => { const el = document.createElement('script'); el.src = MC; el.onload = r; el.onerror = () => j(new Error('색 측정 모듈을 불러오지 못했습니다')); document.head.append(el); });
+    const {FaceLandmarker, FilesetResolver} = await import(MP);
+    const fs = await FilesetResolver.forVisionTasks(MP + '/wasm');
+    return FaceLandmarker.createFromOptions(fs, {baseOptions: {modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'}, runningMode: 'IMAGE', numFaces: 1});
+  })().catch(e => { engineP = null; throw e; });
+  return engineP;
+}
+function pc12From(ctx, lm, W, H) {
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), P = i => ({x: lm[i].x * W, y: lm[i].y * H}), dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+  const faceW = dist(P(234), P(454)), eyeL = P(33), eyeLi = P(133), eyeRi = P(362), eyeR = P(263);
+  // 염색 여부는 종합 대비(contrast)에만 쓰이고 12타입 판정 입력(채도·헤어 대비·색상각)에는 영향이 없어 묻지 않는다.
+  const C = CZM.measureColor({ctx, lm, W, H, faceW, eyeL, eyeLi, eyeR, eyeRi, dyed: false});
+  const hair_L = +C.hairL.toFixed(1), contrast_hair = +C.c_hair.toFixed(1);   // photo.html이 STATE.color에 반올림해 담은 뒤 판정에 쓰는 값
+  const value = +clamp((C.hue - 57) / 8, -1, 1).toFixed(2);                   // 드레이핑 없음 → 합성값 = 색 신호
+  const N = {bright: clamp((C.skinL_A - 52) / 26, 0, 1), sat: clamp((C.chroma - 12) / 25, 0, 1), mute: C.muteness};
+  const hairG = clamp((32 - hair_L) / 7, 0, 1), conH = clamp((contrast_hair - 40) / 22, 0, 1), AXW = [0, 1, 0, 0.3 * hairG];
+  const lean = value > 0 ? 'warm' : value < 0 ? 'cool' : null;
+  const ranking = PC12_TABLE.map(([name, side, p]) => ({name, side,
+    d: +(Math.hypot((N.bright - p[0]) * AXW[0], (N.sat - p[1]) * AXW[1], (N.mute - p[2]) * AXW[2], (conH - p[3]) * AXW[3]) + (lean && side !== lean ? 0.35 * Math.abs(value) : 0)).toFixed(3)}))
+    .sort((a, b) => a.d - b.d);
+  // photo.html의 촬영 게이트 값 — 여기서는 막지 않고 기록·경고만 한다.
+  const px = ctx.getImageData(0, 0, W, H).data; let lum = 0;
+  for (let i = 0; i < px.length; i += 40) lum += px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
+  lum /= px.length / 40;
+  const tilt = Math.abs(Math.atan2(eyeR.y - eyeL.y, eyeR.x - eyeL.x) * 180 / Math.PI), fw = faceW / W, fo = C.hairTop?.forehead_open ?? null;
+  const warnings = [lum < 55 && '사진이 어둡습니다', lum > 225 && '빛이 과합니다', tilt > 12 && '얼굴이 기울었습니다', fw < 0.18 && '얼굴이 작게 찍혔습니다', fw > 0.55 && '얼굴이 너무 가깝습니다',
+    !C.hairTop?.detected && '이마 선을 찾지 못했습니다', fo !== null && fo < 0.58 && '앞머리가 이마를 가립니다', hairG === 0 && '머리색이 밝아 대비 축이 빠졌습니다'].filter(Boolean);
+  return {engine: 'photo_v2.2_sat_anchor', basis: '색 측정 단독(드레이핑 응답 없음)', frame: '시험 시작 직전, 색 빛 없는 화면',
+    primary: ranking[0].name, primary_dist: ranking[0].d, secondary: ranking[1].name, secondary_dist: ranking[1].d, borderline: ranking[1].d - ranking[0].d < 0.10,
+    ranking: ranking.slice(0, 4), warmCool: {value, lean, borderline: true},
+    axes: {hue: +C.hue.toFixed(1), chroma: +C.chroma.toFixed(1), saturation: +N.sat.toFixed(2), hair_L, contrast_hair, hair_gate: +hairG.toFixed(2), contrast: +conH.toFixed(2)},
+    quality: {brightness: Math.round(lum), tilt_deg: +tilt.toFixed(1), face_width: +fw.toFixed(2), hairline: !!C.hairTop?.detected, forehead_open: fo, light_ref: C.refType}, warnings};
+}
+async function runSelfDiag(rec) {
+  let sd;
+  try {
+    if (!stillOk) throw new Error('자체진단용 사진이 없습니다');
+    const engine = await loadEngine(), res = engine.detect(still);
+    if (!res.faceLandmarks?.length) throw new Error(DEMO ? '합성 영상에는 얼굴이 없어 계산하지 않습니다' : '사진에서 얼굴을 찾지 못했습니다');
+    sd = pc12From(still.getContext('2d', {willReadFrequently: true}), res.faceLandmarks[0], still.width, still.height);
+  } catch (e) { sd = {error: e.message}; }
+  rec.selfDiag = sd;
+  if (rec === last) compare();
+}
+// 얼굴 거리 확인 — 12-03 P02가 P01보다 멀리서 찍혀(얼굴 폭 0.42 vs 0.51) 빛 효과가 4분의 1로 약했다.
+// 얼굴 폭(랜드마크 234↔454)을 화면 속 점선 타원 폭과 비교해 가까이/멀리를 안내한다. 4번 안내 뒤에는 그대로 진행하고 기록만 남긴다.
+const FIT = {min: 0.88, max: 1.25};   // 잠정: P01 3회차 거리가 새 타원 기준 약 0.92. 시험이 쌓이면 조정
+async function fitFace() {
+  const eng = DEMO ? null : await Promise.race([loadEngine().catch(() => null), new Promise(r => setTimeout(() => r(null), 4000))]);
+  const f = {checked: !!eng, tries: 0, ratio: null, ok: null};
+  for (;;) {
+    await frame(); keepStill();
+    if (!eng) return f;
+    f.tries++;
+    const lm = eng.detect(still).faceLandmarks?.[0];
+    let msg = '';
+    if (!lm) { f.ratio = null; msg = '얼굴이 보이지 않습니다. 점선 타원 안에 얼굴을 맞추세요'; }
+    else {
+      const vw = video.videoWidth, vh = video.videoHeight, R = video.getBoundingClientRect(), s = Math.max(R.width / vw, R.height / vh);
+      const px = Math.hypot((lm[454].x - lm[234].x) * vw, (lm[454].y - lm[234].y) * vh) * s;
+      f.ratio = +(px / $('oval').getBoundingClientRect().width).toFixed(2);
+      if (f.ratio < FIT.min) msg = '더 가까이 와 주세요 — 얼굴이 점선 타원을 꽉 채우게';
+      else if (f.ratio > FIT.max) msg = '조금만 뒤로 가 주세요';
+    }
+    f.ok = !msg;
+    if (f.ok) { $('hud').textContent = '좋습니다. 움직이지 마세요'; await wait(600); await frame(); keepStill(); return f; }
+    if (f.tries >= 4) return f;
+    $('hud').textContent = msg; await wait(2000);
+  }
+}
+loadEngine().catch(() => {});   // 설정 화면에 있는 동안 미리 받아 둔다. 실패하면 결과 화면에서 다시 시도한다.
+
+function compare() {
+  if (!last) return;
+  const k = last.known, sd = last.selfDiag; let html = '';
+  if (!sd) html = '<p class="sub">자체진단을 계산하고 있습니다…</p>';
+  else if (sd.error) html = `<p class="sub">자체진단을 계산하지 못했습니다: ${sd.error}</p>`;
+  else {
+    const a = sd.primary, b = sd.secondary;
+    html += `<div class="verdict"><p class="sub">자체진단 · ${sd.basis}</p><b>${a} / ${b}</b>${sd.borderline ? ' <span class="sub">1·2순위 차이 근소</span>' : ''}
+      <p class="nums">채도 ${sd.axes.saturation} · 헤어 대비 ${sd.axes.contrast} · 웜쿨 색 신호 ${sd.warmCool.value > 0 ? '+' : ''}${sd.warmCool.value} (+ 웜 / − 쿨)</p>
+      ${sd.warnings.length ? `<p class="sub">사진 조건: ${sd.warnings.join(' · ')}</p>` : ''}</div>`;
+    if (k) {
+      const exact = PC12.includes(k);
+      const res = {warmCool: wc(k) === wc(a), season: season(k) === season(a), type: exact ? k === a : null, typeInTop2: exact ? (k === a || k === b) : null};
+      sd.vsFaceToFace = res;
+      const mark = v => v === null ? '<span class="sub">대면이 계절만 있어 비교 안 함</span>' : v ? '<strong style="color:var(--ok)">일치</strong>' : '<strong style="color:var(--warn)">다름</strong>';
+      html += `<div class="verdict"><p class="sub">대면 ${k} · 자체진단 ${a} / ${b}</p>
+        <p class="nums">웜·쿨 ${mark(res.warmCool)} · 계절 ${mark(res.season)} · 12타입 ${mark(res.type)} · 2순위까지 ${mark(res.typeInTop2)}</p></div>`;
+    } else html += '<p class="sub">대면 진단이 없어 자체진단 결과만 기록합니다.</p>';
+  }
+  // 조명 반응은 사람별 기록만 남긴다. 판정에 쓰지 않는다.
+  const an = last.analysis.find(x => x.mode === 'B') || last.analysis[0], g = id => an?.rows.find(r => r.light === id)?.vsGray;
+  if (g('orange') && g('blue')) html += `<p class="nums">참고 · 회색 빛 대비 피부 노란기: 웜 오렌지 ${g('orange')[2] > 0 ? '+' : ''}${g('orange')[2]} / 쿨 블루 ${g('blue')[2]} (${MODES[an.mode]}). 웜·쿨 판정에는 쓰지 않는 시험 기록입니다.</p>`;
+  $('compare').innerHTML = html;
+  $('json').value = JSON.stringify(last);
+}
+$('stop').addEventListener('click', () => { aborted = true; });
+$('again').addEventListener('click', () => { $('result').hidden = true; $('setup').hidden = false; $('copied').textContent = ''; });
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('json').value); $('copied').textContent = '복사했습니다.'; }
+  catch { $('json').select(); $('copied').textContent = '자동 복사가 막혀 있습니다. 위 칸을 길게 눌러 전체 선택 후 복사하세요.'; }
+});
+}
+</script>
+</body>
+</html>
